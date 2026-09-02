@@ -14,16 +14,15 @@ variables:
 
 default:
   image: ghcr.io/oven-sh/bun:1
-  tags:
-    - docker
+
+.bun-install:
   before_script:
     - bun install --frozen-lockfile --fatal
-    - echo "CI_COMMIT_SHA=$CI_COMMIT_SHA"
 
 cache:
   key:
     files:
-      - bun.lockb
+      - bun.lock
   paths:
     - .bun/install/cache
     - node_modules
@@ -31,6 +30,7 @@ cache:
 
 lint:
   stage: validate
+  extends: .bun-install
   script:
     - bun run lint
   rules:
@@ -39,6 +39,7 @@ lint:
 
 typecheck:
   stage: validate
+  extends: .bun-install
   script:
     - bun x tsc --noEmit
   rules:
@@ -47,6 +48,7 @@ typecheck:
 
 unit-test:
   stage: test
+  extends: .bun-install
   coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
   artifacts:
     when: always
@@ -100,6 +102,9 @@ build-image:
     entrypoint: [""]
   variables:
     KANIKO_BUILD_CONTEXT: "$CI_PROJECT_DIR"
+  before_script:
+    - mkdir -p /kaniko/.docker
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
   script:
     - /kaniko/executor
       --context $KANIKO_BUILD_CONTEXT
