@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
-    "build": "bun run src/index.ts",
+    "build": "bun build --target=bun ./src/index.ts --outdir=dist --sourcemap",
     "test": "bun test --coverage",
     "test:watch": "bun test --watch",
     "lint": "eslint src/ --ext .ts",

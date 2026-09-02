@@ -28,8 +28,7 @@ RUN apk add --no-cache ca-certificates && \
     adduser -S bun -G bun
 
 COPY --from=builder /app/package.json /app/package.json
-COPY --from=builder /app/node_modules /app/node_modules
-COPY --from=builder /app/src /app/src
+COPY --from=builder /app/dist /app/dist
 
 WORKDIR /app
 
@@ -40,4 +39,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/livez >/dev/null 2>&1 || exit 1
 
-CMD ["bun", "run", "src/index.ts"]
+CMD ["bun", "run", "dist/index.js"]
