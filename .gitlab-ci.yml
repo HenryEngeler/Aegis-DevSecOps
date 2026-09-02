@@ -1,19 +1,137 @@
-# You can override the included template(s) by including variable overrides
-# SAST customization: https://docs.gitlab.com/user/application_security/sast/#available-cicd-variables
-# Secret Detection customization: https://docs.gitlab.com/user/application_security/secret_detection/pipeline/configure/
-# Dependency Scanning customization: https://docs.gitlab.com/user/application_security/dependency_scanning/dependency_scanning_sbom/#customizing-analyzer-behavior
-# Container Scanning customization: https://docs.gitlab.com/user/application_security/container_scanning/#customizing-analyzer-behavior
-# Note that environment variables can be set in several places
-# See https://docs.gitlab.com/ci/variables/#cicd-variable-precedence
 stages:
-- test
-- secret-detection
-sast:
-  stage: test
-include:
-- template: Security/SAST.gitlab-ci.yml
-- template: Security/Secret-Detection.gitlab-ci.yml
+  - validate
+  - test
+  - security
+  - package
+  - release
+
 variables:
-  SECRET_DETECTION_ENABLED: 'true'
-secret_detection:
-  stage: secret-detection
+  BUN_CACHE_DIR: "$CI_PROJECT_DIR/.bun"
+  BUN_INSTALL_CACHE_DIR: "$BUN_CACHE_DIR/install/cache"
+  HARBOR_REGISTRY: "$CI_REGISTRY"
+  IMAGE_TAG_SHA: "$CI_COMMIT_SHA"
+  IMAGE_TAG_LATEST: "latest"
+
+default:
+  image: ghcr.io/oven-sh/bun:1
+  tags:
+    - docker
+  before_script:
+    - bun install --frozen-lockfile --fatal
+    - echo "CI_COMMIT_SHA=$CI_COMMIT_SHA"
+
+cache:
+  key:
+    files:
+      - bun.lockb
+  paths:
+    - .bun/install/cache
+    - node_modules
+  policy: pull-push
+
+lint:
+  stage: validate
+  script:
+    - bun run lint
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+typecheck:
+  stage: validate
+  script:
+    - bun x tsc --noEmit
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+unit-test:
+  stage: test
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: lcov
+        path: coverage/lcov.info
+    paths:
+      - coverage/
+    expire_in: 7 days
+  script:
+    - bun test --coverage --coverage-reporter=lcov
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+secret-scan:
+  stage: security
+  image:
+    name: zricethezav/gitleaks:latest
+    entrypoint: [""]
+  script:
+    - gitleaks detect --source . --config .gitleaks.toml --report-format sarif --report-path gitleaks.sarif --redact
+  artifacts:
+    when: always
+    reports:
+      sast: gitleaks.sarif
+    paths:
+      - gitleaks.sarif
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+vulnerability-scan:
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - trivy fs --scanners vuln,secret,misconfig,license --severity CRITICAL,HIGH --exit-code 1 --no-progress .
+  artifacts:
+    when: always
+    paths:
+      - trivy-output.txt
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+build-image:
+  stage: package
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  variables:
+    KANIKO_BUILD_CONTEXT: "$CI_PROJECT_DIR"
+  script:
+    - /kaniko/executor
+      --context $KANIKO_BUILD_CONTEXT
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --destination "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+      --destination "$CI_REGISTRY_IMAGE:latest"
+      --cache=true
+      --cache-ttl=24h
+      --reproducible
+      --labels "org.opencontainers.image.revision=$CI_COMMIT_SHA" \
+      --labels "org.opencontainers.image.created=$CI_PIPELINE_CREATED_AT"
+  artifacts:
+    when: on_success
+    reports:
+      dotenv: build.env
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+publish-release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  script:
+    - echo "Publishing release for tag $CI_COMMIT_TAG"
+  release:
+    name: "Release $CI_COMMIT_TAG"
+    description: "Automated release created by the DevSecOps Golden Path pipeline."
+    tag_name: "$CI_COMMIT_TAG"
+    ref: "$CI_COMMIT_SHA"
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'

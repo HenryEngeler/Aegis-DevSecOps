@@ -1,0 +1,7 @@
+[install]
+cache = true
+frozenLockfile = true
+
+[test]
+coverage = true
+coverageReporter = ["text", "lcov"]

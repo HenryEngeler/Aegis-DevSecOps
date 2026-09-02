@@ -1,93 +1,233 @@
 # Aegis DevSecOps Template
 
+An enterprise-grade, GitLab CI/CD **Golden Path** reference repository that doubles as a hands-on learning sandbox for DevSecOps, platform engineering, and modern containerized delivery.
 
+---
 
-## Getting started
+## Purpose & Learning Objectives
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+This repository serves as an **architectural sandbox and learning project** designed to explore enterprise-grade DevSecOps standards, automated quality gates, and platform engineering patterns hands-on.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Rather than reading about best practices in isolation, this template lets you see—and run—the exact same quality gates, security scanners, and delivery patterns that production platform teams rely on. Every file is real, wired end-to-end, and executable. The goal is to bridge theoretical CI/CD concepts with practical, production-grade implementation details.
 
-## Add your files
+Each objective below maps to a concrete, working implementation in this repository rather than an abstract principle:
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+* **Supply Chain Security:** Implementing parallel static analysis, secret detection (Gitleaks), and vulnerability management (Trivy) directly within delivery workflows — so that dependencies, configuration, and embedded credentials are scrutinized on every commit, not as a post-hoc audit. The `security` stage runs these scans in parallel and fails the pipeline on `CRITICAL`/`HIGH` findings, enforcing a shift-left mindset by default.
+
+* **Privilege Isolation:** Building container images in unprivileged CI runners using Kaniko to eliminate Docker-in-Docker (`dind`) security risks — demonstrating how to achieve fast, cached, reproducible image builds without granting a runner the kernel-level access that DinD requires. This is a realistic alternative for organizations that restrict privileged runners.
+
+* **Modern Runtime Performance:** Benchmarking and implementing lightweight, high-throughput microservices using Bun and Hono — exploring a TypeScript stack whose runtime and framework are designed for low startup latency, low memory overhead, and high request throughput, exposing Prometheus metrics so those characteristics can be measured rather than assumed.
+
+* **Observability & Health Monitoring:** Designing standardized Kubernetes-compatible health probes (`/livez`, `/readyz`) and exposing Prometheus runtime metrics (`/metrics`) — following the ecosystem conventions orchestrators expect, so this service could be dropped into a cluster that already standardizes on `/livez` and `/readyz` liveness/readiness semantics.
+
+* **Golden Path Standardization:** Modeling reusable pipeline patterns that reduce friction and enforce quality standards across engineering teams — the central idea that a single, well-defined "golden path" lets developers ship safely by default, while platform teams gain a consistent, auditable, and maintainable template to propagate.
+
+The repository is intentionally small in surface area (a single Hono service) so you can focus on the pipeline, container, and security mechanics rather than being distracted by a large application codebase. Modify the service, watch the pipeline react, and iterate — that is the sandbox in action.
+
+---
+
+## Repository Layout
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/HenryEngeler/aegis-devsecops-template.git
-git branch -M main
-git push -uf origin main
+.
+├── src/
+│   ├── index.ts              # Hono server with /healthz, /livez, /readyz, /metrics
+│   └── index.test.ts         # Bun test suite for HTTP endpoints
+├── .gitlab-ci.yml            # Multi-stage DevSecOps pipeline definition
+├── Dockerfile                # Multi-stage build (distroless/minimal Alpine final stage)
+├── .gitleaks.toml            # Custom Gitleaks rule configuration
+├── .eslintrc.json            # Strict TypeScript linting rules
+├── package.json              # Bun dependencies, scripts, and type definitions
+├── tsconfig.json             # Strict TypeScript configuration
+├── README.md                 # This documentation
+└── AGENTS.md                 # Deterministic execution rules for AI coding tools
 ```
 
-## Integrate with your tools
+---
 
-* [Set up project integrations](https://gitlab.com/HenryEngeler/aegis-devsecops-template/-/settings/integrations)
+## Pipeline Architecture
 
-## Collaborate with your team
+```mermaid
+flowchart LR
+    A[Commit / Merge Request] --> B[Validate]
+    B --> B1[ESLint]
+    B --> B2[tsc --noEmit]
+    B1 --> C[Test]
+    B2 --> C
+    C --> C1[Bun test w/ Coverage]
+    C1 --> D[Security]
+    D --> D1[Gitleaks - Secret Scan]
+    D --> D2[Trivy FS - Vulnerabilities]
+    D1 --> E[Package]
+    D2 --> E
+    E --> E1[Kaniko Build & Push]
+    E1 --> F[Release]
+    F --> F1[GitLab Release]
+    F1 --> G[Container Registry]
+```
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+**Quality gates:** a pipeline cannot advance to the next stage until every job in the current stage passes. Secrets, vulnerabilities, and misconfigurations fail the build. This creates a linear, auditable progression from code to registry where regressions are caught as early as possible.
 
-## Test and Deploy
+---
 
-Use the built-in continuous integration in GitLab.
+## Repository Status
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+| Build                                | Test                                | Vulnerability Scan                                |
+|--------------------------------------|-------------------------------------|---------------------------------------------------|
+| [![pipeline status](https://gitlab.example.com/aegis-devsecops-template/badges/main/pipeline.svg)](https://gitlab.example.com/aegis-devsecops-template/-/commits/main) | [![coverage report](https://gitlab.example.com/aegis-devsecops-template/badges/main/coverage.svg)](https://gitlab.example.com/aegis-devsecops-template/-/commits/main) | [![vulnerability report](https://gitlab.example.com/aegis-devsecops-template/badges/main/vulnerability.svg)](https://gitlab.example.com/aegis-devsecops-template/-/security/vulnerability_report) |
 
-***
+> Replace `gitlab.example.com/aegis-devsecops-template` with your project's namespace and `main` with your default branch.
 
-# Editing this README
+---
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## The Service
 
-## Suggestions for a good README
+A minimal `Hono` application exposing readiness and observability endpoints:
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+| Endpoint   | Purpose                                                |
+|------------|--------------------------------------------------------|
+| `/healthz` | General health summary with timestamp                  |
+| `/livez`   | Process liveness probe (uptime) for orchestrators      |
+| `/readyz`  | Readiness probe including deployed Git revision        |
+| `/metrics` | Prometheus text exposition (request counters, uptime) |
 
-## Name
-Choose a self-explaining name for your project.
+Structured JSON logging is emitted to stdout/stderr for log aggregation.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+---
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Operating Locally
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### Prerequisites
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+- [Bun](https://bun.sh) `>= 1.x`
+- (Optional) A container runtime to build the image
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+### Install, Run, and Develop
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```bash
+# Install locked dependencies
+bun install
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+# Run in development with hot-reload
+bun run dev
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+# Start the production entrypoint
+bun run start
+```
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+The server listens on `http://localhost:3000` by default (override with `PORT`).
+Try it:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```bash
+curl http://localhost:3000/healthz
+curl http://localhost:3000/readyz
+curl http://localhost:3000/livez
+curl http://localhost:3000/metrics
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+### Quality Gates (local)
+
+```bash
+# Zero-warning lint
+bun run lint
+
+# Strict TypeScript typecheck
+bun run typecheck        # alias: bun x tsc --noEmit
+
+# Tests with coverage
+bun run test
+
+# Format verification
+bun run format:check
+```
+
+---
+
+## Building the Container
+
+The `Dockerfile` is a **multi-stage build**:
+
+1. **`builder`** — `mcr.microsoft.com/bun:1` installs dependencies, runs typecheck,
+   lint, and produces build artifacts.
+2. **`runner`** — minimal `alpine:3.20` runtime running as the non-root `bun` user,
+   copying only the required artifacts, with an explicit `HEALTHCHECK`.
+
+```bash
+# Build locally
+docker build -t aegis-devsecops-template:local .
+
+# Run the built image
+docker run --rm -p 3000:3000 aegis-devsecops-template:local
+
+# Verify the container healthcheck
+docker inspect --format '{{json .State.Health}}' aegis-devsecops-template:local
+```
+
+---
+
+## Triggering CI/CD Pipelines
+
+Commits and merge requests to the default branch automatically trigger the pipeline.
+
+```bash
+# Create a feature branch
+git checkout -b feat/my-change
+
+# Commit and push to open a Merge Request
+git add .
+git commit -m "feat: add capability"
+git push -u origin feat/my-change
+```
+
+The pipeline additionally releases when a semver tag is pushed:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+### Pipeline Overview
+
+| Stage     | Jobs                                     | Purpose                                        |
+|-----------|------------------------------------------|------------------------------------------------|
+| `validate`| `lint`, `typecheck`                      | Enforce code quality before anything else      |
+| `test`    | `unit-test`                              | Automated tests with coverage                  |
+| `security`| `secret-scan`, `vulnerability-scan`      | Parallel Gitleaks + Trivy FS scanning          |
+| `package` | `build-image`                            | Kaniko build & push to `$CI_REGISTRY_IMAGE`    |
+| `release` | `publish-release`                        | Create GitLab release from version tags        |
+
+### Caching
+
+Bun's install cache (`~/.bun/install/cache`) and `node_modules` are cached across jobs
+and keyed on `bun.lockb`, cutting install time on subsequent pipelines.
+
+---
+
+## Security Model
+
+- **Secret scanning**: Gitleaks with a custom `.gitleaks.toml` extending the default
+  ruleset (registry tokens, GitLab job/trigger tokens, API keys, private keys).
+- **Dependency & config scanning**: Trivy filesystem scan across
+  `vuln,secret,misconfig,license` scanners, failing on `CRITICAL`/`HIGH`.
+- **Safe container build**: Kaniko builds without Docker-in-Docker.
+- **Least privilege**: runtime image runs as non-root `bun` user.
+
+---
+
+## Learning Path
+
+If you are using this as a sandbox, a suggested progression:
+
+1. Run the service and confirm all health and metrics endpoints locally.
+2. Run each local quality gate to see precisely what fails your build.
+3. Push a change with a dummy secret in a commit and watch Gitleaks fail the pipeline.
+4. Add an intentionally vulnerable dependency and watch Trivy flag it.
+5. Modify the Dockerfile or pipeline and re-run the stages to observe the effect.
+
+This hands-on loop is where the theoretical concepts become practical.
+
+---
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+MIT
