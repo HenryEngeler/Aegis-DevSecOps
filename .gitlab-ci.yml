@@ -50,10 +50,6 @@ unit-test:
   coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
   artifacts:
     when: always
-    reports:
-      coverage_report:
-        coverage_format: lcov
-        path: coverage/lcov.info
     paths:
       - coverage/
     expire_in: 7 days
