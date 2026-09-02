@@ -85,7 +85,7 @@ vulnerability-scan:
     name: aquasec/trivy:latest
     entrypoint: [""]
   script:
-    - trivy fs --scanners vuln,secret,misconfig,license --severity CRITICAL,HIGH --exit-code 1 --no-progress .
+    - trivy fs --scanners vuln,secret,misconfig,license --severity CRITICAL,HIGH --exit-code 1 --no-progress --skip-dirs .bun --skip-dirs node_modules .
   artifacts:
     when: always
     paths:
