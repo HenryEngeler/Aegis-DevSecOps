@@ -23,9 +23,7 @@ LABEL org.opencontainers.image.title="aegis-devsecops-template" \
       org.opencontainers.image.vendor="Platform Engineering" \
       org.opencontainers.image.version="1.0.0"
 
-RUN apk add --no-cache ca-certificates && \
-    addgroup -S bun && \
-    adduser -S bun -G bun
+RUN apk add --no-cache ca-certificates
 
 COPY --from=builder /app/package.json /app/package.json
 COPY --from=builder /app/dist /app/dist
