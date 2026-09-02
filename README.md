@@ -147,9 +147,9 @@ bun run format:check
 
 The `Dockerfile` is a **multi-stage build**:
 
-1. **`builder`** — `mcr.microsoft.com/bun:1` installs dependencies, runs typecheck,
+1. **`builder`** — `oven/bun:1` installs dependencies, runs typecheck,
    lint, and produces build artifacts.
-2. **`runner`** — minimal `alpine:3.20` runtime running as the non-root `bun` user,
+2. **`runner`** — minimal `oven/bun:1-alpine` runtime running as the non-root `bun` user,
    copying only the required artifacts, with an explicit `HEALTHCHECK`.
 
 ```bash

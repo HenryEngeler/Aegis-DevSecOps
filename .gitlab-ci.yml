@@ -13,7 +13,7 @@ variables:
   IMAGE_TAG_LATEST: "latest"
 
 default:
-  image: mcr.microsoft.com/bun:1
+  image: oven/bun:1
 
 .bun-install:
   before_script:

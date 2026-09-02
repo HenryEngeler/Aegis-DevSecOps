@@ -1,8 +1,8 @@
-FROM mcr.microsoft.com/bun:1 AS builder
+FROM oven/bun:1 AS builder
 
 WORKDIR /app
 
-COPY package.json bun.lockb* ./
+COPY package.json bun.lock ./
 
 RUN bun install --frozen-lockfile --production=false
 
@@ -14,7 +14,7 @@ RUN bun run typecheck
 RUN bun run lint
 RUN bun run build
 
-FROM alpine:3.20 AS runner
+FROM oven/bun:1-alpine AS runner
 
 LABEL org.opencontainers.image.title="aegis-devsecops-template" \
       org.opencontainers.image.description="Bun + Hono DevSecOps Golden Path reference service" \
